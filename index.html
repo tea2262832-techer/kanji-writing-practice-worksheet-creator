@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>漢字テスト作成メーカー</title>
+    <!-- Webフォントを読み込み（教科書体に近いKlee Oneと、UDフォントのBIZ UDGothic） -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=BIZ+UDGothic&family=Klee+One:wght@600&display=swap" rel="stylesheet">
+    <style>
+        /* ==================================================
+           リセットと基本設定
+        ================================================== */
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338CA;
+            --bg: #F3F4F6;
+            --card-bg: #FFFFFF;
+            --text: #1F2937;
+            --border: #D1D5DB;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+        }
+        * {
+            box-sizing: border-box;
+        }
+
+        /* ==================================================
+           UI・設定画面のスタイル
+        ================================================== */
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        h1 {
+            font-size: 1.5rem;
+            margin: 0;
+            color: var(--primary);
+        }
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .btn:hover {
+            background-color: var(--primary-hover);
+        }
+        .btn-secondary {
+            background-color: #6B7280;
+        }
+        .btn-secondary:hover {
+            background-color: #4B5563;
+        }
+        .btn-danger {
+            background-color: #EF4444;
+        }
+        .btn-danger:hover {
+            background-color: #DC2626;
+        }
+        
+        /* タブメニュー */
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            font-size: 1.1rem;
+            cursor: pointer;
+            color: #6B7280;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            font-weight: bold;
+        }
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+        }
+        .tab-content {
+            display: none;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .tab-content.active {
+            display: block;
+        }
+
+        /* テーブル設定 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 20px;
+            background: var(--card-bg);
+        }
+        th, td {
+            border: 1px solid var(--border);
+            padding: 0; /* スプレッドシート風にするためpaddingを0に */
+            position: relative;
+        }
+        th {
+            background-color: #F9FAFB;
+            padding: 8px; /* thはpaddingあり */
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            text-align: center;
+        }
+        td input[type="text"], 
+        td select {
+            width: 100%;
+            height: 100%;
+            border: none;
+            padding: 8px;
+            border-radius: 0;
+            font-size: 1rem;
+            background: transparent;
+            box-sizing: border-box;
+        }
+        /* セルフォーカス時のエフェクト（エクセル風） */
+        td:focus-within {
+            outline: 2px solid var(--primary);
+            outline-offset: -2px;
+            z-index: 1;
+        }
+        td input[type="text"]:focus, 
+        td select:focus {
+            outline: none;
+            box-shadow: none;
+        }
+        /* チェックボックスの調整 */
+        td input[type="checkbox"] {
+            width: auto;
+            height: auto;
+            margin: 8px auto;
+            display: block;
+        }
+        .text-center { text-align: center; }
+        
+        /* ストック用コントロールバー */
+        .stock-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            background: #F3F4F6;
+            padding: 10px;
+            border-radius: 6px;
+        }
+        .stock-info {
+            font-weight: bold;
+            color: var(--primary);
+        }
+        .table-wrapper {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        /* ==================================================
+           プリント印刷プレビューのスタイル
+        ================================================== */
+        #print-screen {
+            display: none;
+        }
+        .print-controls {
+            display: flex;
+            justify-content: space-between;
+            background: #1F2937;
+            padding: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        /* 印刷領域 (B5横サイズ: 257mm x 182mm) */
+        .print-wrapper {
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            background: #525659;
+            min-height: calc(100vh - 60px);
+        }
+        .print-paper {
+            width: 257mm;
+            height: 182mm;
+            background: white;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            padding: 8mm 10mm;
+            box-sizing: border-box;
+            
+            /* 縦書き設定 */
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+            
+            /* UDフォント・教科書体指定（草冠が繋がる教育用字形を優先） */
+            font-family: "UD デジタル 教科書体 N-R", "UD Digi Kyokasho N-R", "Klee One", "BIZ UDGothic", "游教科書体", "Yu Kyokasho", sans-serif;
+            font-size: 18pt; /* 大きめのフォント */
+            color: #000;
+            
+            /* 内部レイアウト */
+            display: flex;
+            flex-direction: column; /* 縦書きでは column にすると右から左へ並ぶ */
+            flex-wrap: wrap;
+            align-content: space-between; /* 余白を均等に */
+        }
+
+        /* タイトルと名前欄 (一番右の列) */
+        .print-header {
+            display: flex;
+            flex-direction: row; /* 縦書きで row = 上から下 */
+            justify-content: space-between;
+            align-items: center;
+            height: 100%;
+            margin-right: 0;
+            margin-left: 2em; /* タイトルと問題の間に約1行分の余白を追加 */
+        }
+        .print-title {
+            font-size: 24pt;
+            font-weight: bold;
+            letter-spacing: 5px;
+        }
+        .print-name-area {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 5px;
+        }
+        .name-label {
+            margin-bottom: 10px;
+        }
+        .name-box {
+            width: 1.5em;
+            height: 8em;
+            border: 1px solid #000;
+        }
+
+        /* 問題の列 */
+        .question-col {
+            display: flex;
+            flex-direction: row; /* 縦書きで row = 上から下 */
+            justify-content: space-between; /* 上部に問題文、下部(左)に解答欄 */
+            align-items: center; /* 追加：文章と解答欄の中心を合わせる */
+            height: 100%;
+            flex: 1; /* 均等配置 */
+            max-width: 23mm; /* 幅の制限 */
+        }
+
+        /* 問題文部分 */
+        .q-text {
+            line-height: 1.5;
+            letter-spacing: 1px;
+            white-space: nowrap;
+            font-size: 16pt; /* フォントサイズを大きく変更 */
+        }
+        .q-num {
+            font-weight: bold;
+            margin-bottom: 0.5em; /* 番号と文章の間の1文字空け */
+            font-size: 16pt;
+        }
+        
+        /* ターゲット文字（傍線）: カタカナの右側に線を引く */
+        .target-word {
+            border-right: 1.5px solid #000;
+            padding-right: 3px;
+            font-weight: bold; /* カタカナ部分を太字に変更 */
+        }
+
+        /* 解答欄部分 (下揃え) */
+        .answer-area {
+            display: flex;
+            flex-direction: row; /* 上から下へ */
+            justify-content: flex-end; /* 下(縦書きの終わり)に揃える */
+            align-items: center; /* 追加：番号と解答枠の中心を合わせる */
+        }
+        
+        /* マス目（十字リーダー付き） */
+        .ans-boxes {
+            display: flex;
+            flex-direction: row;
+            /* gap を削除して隙間をなくす */
+        }
+        .kanji-box {
+            width: 2.1em; /* ほんの少し小さく調整 */
+            height: 2.1em; /* ほんの少し小さく調整 */
+            border: 1.5px solid #000;
+            position: relative;
+            margin-top: -1.5px; /* 枠線を重ねてぴったりくっつける */
+        }
+        .kanji-box::before {
+            content: "";
+            position: absolute;
+            top: 50%; left: 0; right: 0;
+            border-top: 1px dashed #999;
+        }
+        .kanji-box::after {
+            content: "";
+            position: absolute;
+            top: 0; bottom: 0; left: 50%;
+            border-left: 1px dashed #999;
+        }
+
+        /* 括弧（送り仮名あり用） */
+        .ans-bracket {
+            display: flex;
+            flex-direction: row;
+            /* 間に固定の空白を入れるため space-between を削除 */
+            align-items: center;
+            transform: translateY(0.2em); /* マス目の下線と括弧の下端を揃える微調整（少し強めに調整） */
+        }
+        .bracket-char {
+            font-size: 2em;
+            line-height: 1;
+        }
+
+        /* ==================================================
+           印刷時のメディアクエリ
+        ================================================== */
+        @media print {
+            @page {
+                size: B5 landscape;
+                margin: 0;
+            }
+            body {
+                background: white;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .app-container, .print-controls {
+                display: none !important;
+            }
+            #print-screen {
+                display: block !important;
+            }
+            .print-wrapper {
+                padding: 0;
+                background: none;
+                min-height: auto;
+                height: 100vh;
+                width: 100vw;
+            }
+            .print-paper {
+                box-shadow: none;
+                width: 100%;
+                height: 100%;
+                padding: 10mm 15mm;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 設定画面 -->
+    <div id="setup-screen" class="app-container">
+        <header>
+            <h1>漢字テスト作成メーカー</h1>
+            <button class="btn" onclick="previewTest()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                テストを作成
+            </button>
+        </header>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('create')">① 問題作成</button>
+            <button class="tab-btn" onclick="switchTab('stock')">② 文章ストック</button>
+        </div>
+
+        <!-- タブ1: 問題作成 -->
+        <div id="tab-create" class="tab-content active">
+            <p>※ 10問分の問題を入力してください。（A列：文章全体、B列：問題にする漢字、C列：カタカナ）</p>
+            
+            <!-- ランダム自動作成エリア -->
+            <div style="background: #F3F4F6; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border);">
+                <div style="font-weight: bold; font-size: 1.1rem; color: var(--primary); margin-bottom: 10px;">▼ ストックから自動作成（ランダム）</div>
+                <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                    <label style="cursor: pointer;"><input type="checkbox" value="1年生" class="auto-grade-check" checked> 1年生</label>
+                    <label style="cursor: pointer;"><input type="checkbox" value="2年生" class="auto-grade-check" checked> 2年生</label>
+                    <label style="cursor: pointer;"><input type="checkbox" value="3年生" class="auto-grade-check" checked> 3年生</label>
+                    <label style="cursor: pointer;"><input type="checkbox" value="4年生" class="auto-grade-check" checked> 4年生</label>
+                    <label style="cursor: pointer;"><input type="checkbox" value="5年生" class="auto-grade-check" checked> 5年生</label>
+                    <label style="cursor: pointer;"><input type="checkbox" value="6年生" class="auto-grade-check" checked> 6年生</label>
+                    <button class="btn" onclick="autoCreateFromStock()" style="padding: 6px 15px;">自動作成</button>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th width="50">番号</th>
+                        <th width="45%">A列: 漢字がそのままの文章</th>
+                        <th width="20%">B列: 問題にするところ</th>
+                        <th width="20%">C列: カタカナ</th>
+                    </tr>
+                </thead>
+                <tbody id="create-tbody">
+                    <!-- JSで10行描画 -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- タブ2: 文章ストック -->
+        <div id="tab-stock" class="tab-content">
+            <!-- 新規一括登録エリア -->
+            <div style="background: #F3F4F6; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <div style="font-weight: bold; font-size: 1.1rem; color: var(--primary);">▼ 新規ストック一括登録（最大100件）</div>
+                    <div>
+                        学年: 
+                        <select id="register-grade" style="width: auto; display: inline-block; padding: 4px; border: 1px solid var(--border); background: white;">
+                            <option value="1年生">1年生</option>
+                            <option value="2年生">2年生</option>
+                            <option value="3年生">3年生</option>
+                            <option value="4年生">4年生</option>
+                            <option value="5年生">5年生</option>
+                            <option value="6年生">6年生</option>
+                        </select>
+                        <button class="btn" onclick="registerToStock()" style="margin-left: 10px; padding: 6px 15px;">ストックに登録</button>
+                        <button class="btn btn-secondary" onclick="clearRegisterArea()" style="padding: 6px 15px;">クリア</button>
+                    </div>
+                </div>
+                <p style="font-size: 0.9rem; margin-bottom: 10px; color: #4B5563;">※ エクセルやスプレッドシートから、下の表にコピー＆ペースト（Ctrl+V）して一括入力できます。</p>
+                <div class="table-wrapper" style="max-height: 250px;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th width="60">No.</th>
+                                <th width="45%">A列: 文章</th>
+                                <th width="20%">B列: 問題箇所</th>
+                                <th width="20%">C列: カタカナ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="register-tbody">
+                            <!-- JSで100行描画 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ストック一覧エリア -->
+            <div class="stock-controls">
+                <div class="stock-info">
+                    ストック総数: <span id="total-stock-count">0</span> 件 ｜ チェック済: <span id="checked-count">0</span> 問
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-secondary" onclick="deleteCheckedStock()">チェックを削除</button>
+                    <button class="btn btn-danger" onclick="clearAllStock()">一括削除</button>
+                    <button class="btn" onclick="createFromStock()">チェックから一括作成</button>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th width="40" class="text-center">✔</th>
+                            <th width="60">No.</th>
+                            <th width="80">学年</th>
+                            <th width="45%">A列: 文章</th>
+                            <th width="20%">B列: 問題箇所</th>
+                            <th width="20%">C列: カタカナ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stock-tbody">
+                        <!-- JSで描画 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- プリントプレビュー画面 -->
+    <div id="print-screen">
+        <div class="print-controls">
+            <button class="btn btn-secondary" onclick="closePreview()">← 設定に戻る</button>
+            <button class="btn" onclick="window.print()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+                このまま印刷する
+            </button>
+        </div>
+        <div class="print-wrapper">
+            <div class="print-paper" id="print-paper">
+                <!-- JSでテスト用紙を描画 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================================================
+        // データ状態管理
+        // ==================================================
+        const NUM_QUESTIONS = 10;
+        const NUM_REGISTER = 100;
+
+        // 問題作成用データ (初期値は空)
+        let createData = Array.from({ length: NUM_QUESTIONS }, () => ({ a: "", b: "", c: "" }));
+
+        // 一括登録用データ（100件分）
+        let registerData = Array.from({ length: NUM_REGISTER }, () => ({ a: "", b: "", c: "" }));
+
+        // ストックデータ（初期は空。上限なし）
+        let stockData = [];
+
+        // 丸囲み数字の配列 (1〜10)
+        const circleNums = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩"];
+
+        // ==================================================
+        // 初期化と描画
+        // ==================================================
+        window.onload = () => {
+            renderCreateTab();
+            renderRegisterTab();
+            renderStockTab();
+            setupPasteListener();
+        };
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            document.querySelector(`button[onclick="switchTab('${tabName}')"]`).classList.add('active');
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+        }
+
+        // ==================================================
+        // 問題作成タブの処理
+        // ==================================================
+        function renderCreateTab() {
+            const tbody = document.getElementById('create-tbody');
+            tbody.innerHTML = '';
+            
+            for (let i = 0; i < NUM_QUESTIONS; i++) {
+                const data = createData[i] || { a: '', b: '', c: '' };
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center" style="background:#F9FAFB;">${i + 1}</td>
+                    <td><input type="text" data-col="a" value="${data.a}" onchange="updateCreateData(${i}, 'a', this.value)" placeholder="例：富士山は日本一高い山。"></td>
+                    <td><input type="text" data-col="b" value="${data.b}" onchange="updateCreateData(${i}, 'b', this.value)" placeholder="例：富士山"></td>
+                    <td><input type="text" data-col="c" value="${data.c}" onchange="updateCreateData(${i}, 'c', this.value)" placeholder="例：フジサン"></td>
+                `;
+                tbody.appendChild(tr);
+            }
+        }
+
+        function updateCreateData(index, key, value) {
+            if (!createData[index]) createData[index] = { a: '', b: '', c: '' };
+            createData[index][key] = value;
+        }
+
+        // ==================================================
+        // 一括登録エリアの処理
+        // ==================================================
+        function renderRegisterTab() {
+            const tbody = document.getElementById('register-tbody');
+            tbody.innerHTML = '';
+            
+            registerData.forEach((data, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center" style="background:#F9FAFB; color:#6B7280;">${i + 1}</td>
+                    <td><input type="text" data-col="a" value="${data.a}" onchange="updateRegisterData(${i}, 'a', this.value)"></td>
+                    <td><input type="text" data-col="b" value="${data.b}" onchange="updateRegisterData(${i}, 'b', this.value)"></td>
+                    <td><input type="text" data-col="c" value="${data.c}" onchange="updateRegisterData(${i}, 'c', this.value)"></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateRegisterData(index, key, value) {
+            registerData[index][key] = value;
+        }
+
+        function clearRegisterArea() {
+            registerData = Array.from({ length: NUM_REGISTER }, () => ({ a: "", b: "", c: "" }));
+            renderRegisterTab();
+        }
+
+        function registerToStock() {
+            const grade = document.getElementById('register-grade').value;
+            const validData = registerData.filter(d => d.a || d.b || d.c);
+            
+            if (validData.length === 0) {
+                alert('登録するデータがありません。A列〜C列に入力してください。');
+                return;
+            }
+            
+            let addedCount = 0;
+            let updatedCount = 0;
+
+            validData.forEach(d => {
+                const aVal = d.a || '';
+                const bVal = d.b || '';
+                const cVal = d.c || '';
+                
+                // 文章(A列)と問題箇所(B列)が一致する既存ストックを探す
+                const existingIndex = stockData.findIndex(stock => stock.a === aVal && stock.b === bVal);
+                
+                if (existingIndex !== -1) {
+                    // すでに同じ問題がある場合は、カタカナ(C列)と学年を上書きする
+                    stockData[existingIndex].c = cVal;
+                    stockData[existingIndex].grade = grade;
+                    updatedCount++;
+                } else {
+                    // 存在しない場合は新規追加
+                    stockData.push({
+                        checked: false,
+                        grade: grade,
+                        a: aVal,
+                        b: bVal,
+                        c: cVal
+                    });
+                    addedCount++;
+                }
+            });
+            
+            clearRegisterArea();
+            renderStockTab();
+            
+            // 登録・上書きの結果をアラートで表示
+            let msg = '';
+            if (addedCount > 0) msg += `${addedCount}件をストックに新規登録しました。\n`;
+            if (updatedCount > 0) msg += `${updatedCount}件の既存ストックを上書きしました。`;
+            alert(msg.trim());
+        }
+
+        // ==================================================
+        // ストック一覧の処理
+        // ==================================================
+        function renderStockTab() {
+            const tbody = document.getElementById('stock-tbody');
+            tbody.innerHTML = '';
+            
+            stockData.forEach((data, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="text-center" style="background:#F9FAFB;">
+                        <input type="checkbox" ${data.checked ? 'checked' : ''} onchange="updateStockData(${i}, 'checked', this.checked)">
+                    </td>
+                    <td class="text-center" style="background:#F9FAFB; color:#6B7280;">${i + 1}</td>
+                    <td class="text-center" style="background:#F9FAFB; font-size:0.9em; color:#4B5563;">${data.grade}</td>
+                    <td><input type="text" data-col="a" value="${data.a}" onchange="updateStockData(${i}, 'a', this.value)"></td>
+                    <td><input type="text" data-col="b" value="${data.b}" onchange="updateStockData(${i}, 'b', this.value)"></td>
+                    <td><input type="text" data-col="c" value="${data.c}" onchange="updateStockData(${i}, 'c', this.value)"></td>
+                `;
+                tbody.appendChild(tr);
+            });
+            updateStockCountDisplay();
+        }
+
+        function updateStockData(index, key, value) {
+            stockData[index][key] = value;
+            if (key === 'checked') updateStockCountDisplay();
+        }
+
+        function updateStockCountDisplay() {
+            const count = stockData.filter(d => d.checked).length;
+            document.getElementById('checked-count').innerText = count;
+            document.getElementById('total-stock-count').innerText = stockData.length;
+        }
+
+        function deleteCheckedStock() {
+            // チェックされていないものだけを残す（削除）
+            stockData = stockData.filter(d => !d.checked);
+            renderStockTab();
+        }
+
+        function clearAllStock() {
+            if(confirm('すべてのストックデータを削除しますか？')) {
+                stockData = [];
+                renderStockTab();
+            }
+        }
+
+        // ストックから作成
+        function createFromStock() {
+            const checkedItems = stockData.filter(d => d.checked && d.a);
+            if (checkedItems.length === 0) {
+                alert('作成する問題にチェックを入れてください。');
+                return;
+            }
+            
+            // 問題作成タブのデータを上書き（最大10問）
+            for (let i = 0; i < NUM_QUESTIONS; i++) {
+                if (checkedItems[i]) {
+                    createData[i] = { a: checkedItems[i].a, b: checkedItems[i].b, c: checkedItems[i].c };
+                } else {
+                    createData[i] = { a: '', b: '', c: '' }; // 余った枠はクリア
+                }
+            }
+            
+            renderCreateTab();
+            switchTab('create');
+            alert(`${Math.min(checkedItems.length, NUM_QUESTIONS)}問を問題作成タブに反映しました！`);
+        }
+
+        // ストックから自動作成（ランダム抽出）
+        function autoCreateFromStock() {
+            // チェックされた学年を取得
+            const checkedGrades = Array.from(document.querySelectorAll('.auto-grade-check:checked')).map(cb => cb.value);
+            
+            if (checkedGrades.length === 0) {
+                alert('対象の学年を1つ以上選択してください。');
+                return;
+            }
+
+            // ストックから該当学年で、有効なデータ(A,B,Cが入力されている)を抽出
+            const candidateStock = stockData.filter(d => 
+                checkedGrades.includes(d.grade) && d.a && d.b && d.c
+            );
+
+            if (candidateStock.length === 0) {
+                alert('選択した学年の有効なストックデータがありません。ストックタブで登録してください。');
+                return;
+            }
+
+            // シャッフルしてランダムに抽出する準備
+            const shuffled = [...candidateStock].sort(() => 0.5 - Math.random());
+            
+            // 出題する漢字（B列）の重複を排除しながら最大10問抽出
+            const selected = [];
+            const usedKanji = new Set(); // すでに出題された漢字を記録するセット
+
+            for (const item of shuffled) {
+                if (!usedKanji.has(item.b)) {
+                    selected.push(item);
+                    usedKanji.add(item.b);
+                }
+                if (selected.length === NUM_QUESTIONS) {
+                    break; // 10問集まったら終了
+                }
+            }
+
+            // createData を上書き
+            for (let i = 0; i < NUM_QUESTIONS; i++) {
+                if (selected[i]) {
+                    createData[i] = { a: selected[i].a, b: selected[i].b, c: selected[i].c };
+                } else {
+                    createData[i] = { a: '', b: '', c: '' };
+                }
+            }
+
+            renderCreateTab();
+            
+            if (selected.length < NUM_QUESTIONS) {
+                alert(`漢字の重複を排除した結果、${selected.length}問を抽出しました。\n10問に満たない場合は、新しい漢字のストックを追加してください。`);
+            } else {
+                alert(`${selected.length}問をストックから自動抽出しました！`);
+            }
+        }
+
+        // ==================================================
+        // Excel等からのコピペ機能 (Pasteイベント)
+        // ==================================================
+        function setupPasteListener() {
+            document.addEventListener('paste', (e) => {
+                const target = e.target;
+                if (target.tagName !== 'INPUT' || target.type !== 'text') return;
+
+                const tbody = target.closest('tbody');
+                if (!tbody) return;
+
+                let dataArray, maxRows, renderFunc;
+                
+                // どのテーブルにペーストされたか判定
+                if (tbody.id === 'register-tbody') {
+                    dataArray = registerData;
+                    maxRows = NUM_REGISTER;
+                    renderFunc = renderRegisterTab;
+                } else if (tbody.id === 'stock-tbody') {
+                    dataArray = stockData;
+                    maxRows = stockData.length;
+                    renderFunc = renderStockTab;
+                } else if (tbody.id === 'create-tbody') {
+                    dataArray = createData;
+                    maxRows = NUM_QUESTIONS;
+                    renderFunc = renderCreateTab;
+                } else {
+                    return;
+                }
+
+                const startColName = target.dataset.col; // 'a', 'b', 'c'
+                if (!startColName) return;
+
+                const cols = ['a', 'b', 'c'];
+                const startColIdx = cols.indexOf(startColName);
+
+                const pasteData = (e.clipboardData || window.clipboardData).getData('text');
+                if (!pasteData) return;
+
+                e.preventDefault(); // デフォルトの貼り付けをキャンセル
+
+                const startTr = target.closest('tr');
+                const startRowIdx = Array.from(tbody.children).indexOf(startTr);
+
+                // 改行で分割して行データを取得
+                const lines = pasteData.split(/\r\n|\n|\r/).filter(line => line.length > 0);
+
+                lines.forEach((line, i) => {
+                    const cells = line.split('\t');
+                    const targetRowIdx = startRowIdx + i;
+                    
+                    if (targetRowIdx < maxRows) {
+                        cells.forEach((cellText, j) => {
+                            const colIdx = startColIdx + j;
+                            if (colIdx < cols.length) {
+                                const colName = cols[colIdx];
+                                if (!dataArray[targetRowIdx]) dataArray[targetRowIdx] = { a: '', b: '', c: '' };
+                                dataArray[targetRowIdx][colName] = cellText.trim();
+                            }
+                        });
+                    }
+                });
+                
+                // 再描画
+                renderFunc();
+            });
+        }
+
+        // ==================================================
+        // プリント作成処理
+        // ==================================================
+        function previewTest() {
+            const paper = document.getElementById('print-paper');
+            paper.innerHTML = ''; // クリア
+
+            // ヘッダー部（タイトルと名前）を作成
+            const headerHTML = `
+                <div class="print-header">
+                    <div class="print-title">かんじプリント</div>
+                    <div class="print-name-area">
+                        <span class="name-label">なまえ</span>
+                        <div class="name-box"></div>
+                    </div>
+                </div>
+            `;
+            paper.insertAdjacentHTML('beforeend', headerHTML);
+
+            // 10問の描画 (縦書きで右から左へ並べるため、そのまま追加していく)
+            for (let i = 0; i < NUM_QUESTIONS; i++) {
+                const q = createData[i];
+                if (!q || !q.a) {
+                    // 空の問題枠を作成
+                    paper.insertAdjacentHTML('beforeend', `<div class="question-col"></div>`);
+                    continue;
+                }
+
+                // 問題文の生成
+                let qTextHTML = q.a;
+                let isBracket = false;
+                let charCount = 1;
+
+                if (q.b && q.c) {
+                    // 出題箇所をカタカナに置換し、傍線のクラスを付与
+                    // エスケープ処理等は簡略化
+                    const regex = new RegExp(q.b, 'g');
+                    qTextHTML = qTextHTML.replace(regex, `<span class="target-word">${q.c}</span>`);
+                    
+                    // 送り仮名判定（B列に平仮名が含まれているか）
+                    isBracket = /[ぁ-ん]/.test(q.b);
+                    
+                    // 解答枠の文字数は、元のB列（漢字）の文字数を基準にする
+                    charCount = q.b.length;
+                }
+
+                // 解答欄の生成
+                let answerHTML = '';
+                if (isBracket) {
+                    // 括弧の間を3マス分（2.1em × 3 = 6.3em）固定で開ける
+                    answerHTML = `
+                        <div class="ans-bracket">
+                            <span class="bracket-char">（</span>
+                            <div style="height: 6.3em;"></div>
+                            <span class="bracket-char">）</span>
+                        </div>
+                    `;
+                } else {
+                    // マス目の生成
+                    let boxes = '';
+                    for(let c=0; c < charCount; c++) {
+                        boxes += `<div class="kanji-box"></div>`;
+                    }
+                    answerHTML = `
+                        <div class="ans-boxes">
+                            ${boxes}
+                        </div>
+                    `;
+                }
+
+                // 問題列のHTML組み立て
+                const colHTML = `
+                    <div class="question-col">
+                        <div class="q-text">
+                            <span class="q-num">${circleNums[i]}</span>　${qTextHTML}
+                        </div>
+                        <div class="answer-area">
+                            ${answerHTML}
+                        </div>
+                    </div>
+                `;
+                
+                paper.insertAdjacentHTML('beforeend', colHTML);
+            }
+
+            // 画面切り替え
+            document.getElementById('setup-screen').style.display = 'none';
+            document.getElementById('print-screen').style.display = 'block';
+            window.scrollTo(0, 0);
+        }
+
+        function closePreview() {
+            document.getElementById('setup-screen').style.display = 'block';
+            document.getElementById('print-screen').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
